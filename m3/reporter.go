@@ -112,37 +112,51 @@ type Reporter interface {
 // remote M3 collector, metrics are batched together and emitted
 // via either thrift compact or binary protocol in batch UDP packets.
 type reporter struct {
+	// 64-bit atomic fields must remain at the top of the struct to ensure 8-byte
+	// alignment on 32-bit architectures (such as 386 and ARM). Unaligned 64-bit
+	// atomic operations cause runtime panics on 32-bit platforms.
+	// See https://github.com/uber-go/tally/issues/223 and sync/atomic documentation.
+	now                        atomic.Int64
+	pending                    atomic.Uint64
+	numBatches                 atomic.Int64
+	numMetrics                 atomic.Int64
+	numWriteErrors             atomic.Int64
+	numNativeHistogramsDropped atomic.Int64
+
+	// Lifecycle and shutdown synchronization
+	done   atomic.Bool
+	donech chan struct{}
+	wg     sync.WaitGroup
+
+	// Queue channel
+	metCh chan sizedMetric
+
+	// Transport, protocol, and packet calculation
+	client        *m3thrift.M3Client
+	calcLock      sync.Mutex
+	calc          *customtransport.TCalcTransport
+	calcProto     thrift.TProtocol
+	freeBytes     int32
+	overheadBytes int32
+
+	// Resource pooling and tag caching
+	resourcePool   *resourcePool
+	stringInterner *cache.StringInterner
+	tagCache       *cache.TagCache
+
+	// Tag and bucket configurations
+	commonTags      []m3thrift.MetricTag
+	buckets         []tally.BucketPair
 	bucketIDTagName string
 	bucketTagName   string
 	bucketValFmt    string
-	buckets         []tally.BucketPair
-	calc            *customtransport.TCalcTransport
-	calcLock        sync.Mutex
-	calcProto       thrift.TProtocol
-	client          *m3thrift.M3Client
-	commonTags      []m3thrift.MetricTag
-	done            atomic.Bool
-	donech          chan struct{}
-	freeBytes       int32
-	metCh           chan sizedMetric
-	now             atomic.Int64
-	overheadBytes   int32
-	pending         atomic.Uint64
-	resourcePool    *resourcePool
-	stringInterner  *cache.StringInterner
-	tagCache        *cache.TagCache
-	wg              sync.WaitGroup
 
-	batchSizeHistogram    tally.CachedHistogram
-	numBatches            atomic.Int64
-	numBatchesCounter     tally.CachedCount
-	numMetrics            atomic.Int64
-	numMetricsCounter     tally.CachedCount
-	numWriteErrors        atomic.Int64
-	numWriteErrorsCounter tally.CachedCount
-	numTagCacheCounter    tally.CachedCount
-
-	numNativeHistogramsDropped        atomic.Int64
+	// Internal metrics reporting counters
+	batchSizeHistogram                tally.CachedHistogram
+	numBatchesCounter                 tally.CachedCount
+	numMetricsCounter                 tally.CachedCount
+	numWriteErrorsCounter             tally.CachedCount
+	numTagCacheCounter                tally.CachedCount
 	numNativeHistogramsDroppedCounter tally.CachedCount
 }
 
