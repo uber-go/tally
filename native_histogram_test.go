@@ -365,7 +365,6 @@ func TestScopeNativeHistogram(t *testing.T) {
 	root, closer := NewRootScope(ScopeOptions{
 		Reporter:               r,
 		NativeHistogramFactory: f.New,
-		OmitCardinalityMetrics: true,
 	}, 0)
 	defer closer.Close()
 
@@ -397,7 +396,6 @@ func TestScopeNativeHistogramCachedReporter(t *testing.T) {
 	root, closer := NewRootScope(ScopeOptions{
 		CachedReporter:         r,
 		NativeHistogramFactory: f.New,
-		OmitCardinalityMetrics: true,
 	}, 0)
 	defer closer.Close()
 
@@ -440,7 +438,6 @@ func TestScopeNativeHistogramMaxBuckets(t *testing.T) {
 				Reporter:                         NullStatsReporter,
 				NativeHistogramFactory:           f.New,
 				DefaultNativeHistogramMaxBuckets: tt.scopeMax,
-				OmitCardinalityMetrics:           true,
 			}, 0)
 			defer closer.Close()
 
@@ -461,8 +458,7 @@ func TestScopeNativeHistogramWithoutFactory(t *testing.T) {
 	r := newTestStatsReporter()
 
 	root, closer := NewRootScope(ScopeOptions{
-		Reporter:               r,
-		OmitCardinalityMetrics: true,
+		Reporter: r,
 	}, 0)
 	defer closer.Close()
 
@@ -496,7 +492,6 @@ func TestScopeNativeHistogramSubscopesInheritFactory(t *testing.T) {
 		Reporter:                         r,
 		NativeHistogramFactory:           f.New,
 		DefaultNativeHistogramMaxBuckets: 64,
-		OmitCardinalityMetrics:           true,
 	}, 0)
 	defer closer.Close()
 
@@ -524,7 +519,6 @@ func TestScopeNativeHistogramReturnsSameInstance(t *testing.T) {
 	root, closer := NewRootScope(ScopeOptions{
 		Reporter:               NullStatsReporter,
 		NativeHistogramFactory: f.New,
-		OmitCardinalityMetrics: true,
 	}, 0)
 	defer closer.Close()
 
@@ -544,7 +538,6 @@ func TestScopeNativeHistogramVariantsAreSeparateMetrics(t *testing.T) {
 	root, closer := NewRootScope(ScopeOptions{
 		Reporter:               NullStatsReporter,
 		NativeHistogramFactory: f.New,
-		OmitCardinalityMetrics: true,
 	}, 0)
 	defer closer.Close()
 
