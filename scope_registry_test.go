@@ -22,6 +22,7 @@ package tally
 
 import (
 	"fmt"
+	"runtime"
 	"strconv"
 	"sync"
 	"testing"
@@ -33,6 +34,42 @@ import (
 var (
 	numInternalMetrics = 4
 )
+
+type replacingReporter struct {
+	StatsReporter
+	bucket      *scopeBucket
+	replacement *scope
+}
+
+func (r replacingReporter) ReportCounter(_ string, _ map[string]string, _ int64) {
+	// Report holds the read lock. Queue a writer ahead of its cleanup so
+	// the key changes hands as soon as cleanup drops that lock.
+	go func() {
+		r.bucket.mu.Lock()
+		defer r.bucket.mu.Unlock()
+		r.bucket.s[scopeRegistryKey("worker", nil)] = r.replacement
+	}()
+	for r.bucket.mu.TryRLock() {
+		r.bucket.mu.RUnlock()
+		runtime.Gosched()
+	}
+}
+
+func TestReportPreservesReplacementScope(t *testing.T) {
+	root, closer := NewRootScope(ScopeOptions{
+		Reporter:           NullStatsReporter,
+		registryShardCount: 1,
+	}, 0)
+	defer closer.Close()
+	registry := root.(*scope).registry
+	old := root.SubScope("worker").(*scope)
+	old.Counter("requests").Inc(1)
+	assert.NoError(t, old.Close())
+
+	replacement := root.SubScope("replacement").(*scope)
+	registry.Report(replacingReporter{NullStatsReporter, registry.subscopes[0], replacement})
+	assert.Same(t, replacement, root.SubScope("worker"))
+}
 
 func TestVerifyCachedTaggedScopesAlloc(t *testing.T) {
 	root, _ := NewRootScope(ScopeOptions{
